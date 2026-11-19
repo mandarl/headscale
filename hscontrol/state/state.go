@@ -2910,6 +2910,7 @@ func (s *State) UpdateNodeFromMapRequest(id types.NodeID, req tailcfg.MapRequest
 		endpointChanged    bool
 		derpChanged        bool
 		persistWorthy      bool
+		capVerChanged      bool
 	)
 	// Snapshot the primary assignment so we can tell whether the
 	// Hostinfo + auto-approval that follows shifted any prefix.
@@ -2919,6 +2920,13 @@ func (s *State) UpdateNodeFromMapRequest(id types.NodeID, req tailcfg.MapRequest
 	// the time of the request.
 	updatedNode, ok := s.nodeStore.UpdateNode(id, func(currentNode *types.Node) {
 		peerChange := currentNode.PeerChangeFromMapRequest(req)
+
+		// Peers read this node's capability version as [tailcfg.Node.Cap] and gate
+		// protocol features (e.g. hybrid WireGuard handshakes) on it, so track the
+		// node's own version and resend the node to peers when it changes.
+		// Backport of upstream 5cdc7624.
+		capVerChanged = currentNode.CapVer != req.Version
+		currentNode.CapVer = req.Version
 
 		// Track what specifically changed. An endpoint delta is only
 		// broadcast-worthy when it adds a useful (non-STUN) endpoint;
@@ -2950,7 +2958,7 @@ func (s *State) UpdateNodeFromMapRequest(id types.NodeID, req tailcfg.MapRequest
 
 		// If there is no changes and nothing to save,
 		// return early.
-		if peerChangeEmpty(peerChange) && !hostinfoChanged {
+		if peerChangeEmpty(peerChange) && !hostinfoChanged && !capVerChanged {
 			return
 		}
 
@@ -3107,7 +3115,7 @@ func (s *State) UpdateNodeFromMapRequest(id types.NodeID, req tailcfg.MapRequest
 
 	// Determine the most specific change type based on what actually changed.
 	// This allows us to send lightweight patch updates instead of full map responses.
-	return buildMapRequestChangeResponse(id, updatedNode, hostinfoChanged, endpointChanged, derpChanged)
+	return buildMapRequestChangeResponse(id, updatedNode, hostinfoChanged || capVerChanged, endpointChanged, derpChanged)
 }
 
 // endpointBroadcastWorthy reports whether an endpoint-only delta is worth
