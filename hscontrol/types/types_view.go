@@ -280,6 +280,8 @@ func (v NodeView) ActiveSessions() int { return v.ж.ActiveSessions }
 // returned by Connect as a "Connect ran" sentinel for its cleanup,
 // and Disconnect logs it. Runtime-only.
 func (v NodeView) SessionEpoch() uint64 { return v.ж.SessionEpoch }
+// CapVer is the capability version from the node latest MapRequest. Runtime-only.
+func (v NodeView) CapVer() tailcfg.CapabilityVersion { return v.ж.CapVer }
 func (v NodeView) String() string       { return v.ж.String() }
 
 // A compilation failure here means this code must be regenerated, with the command at the top of this file.
@@ -310,6 +312,7 @@ var _NodeViewNeedsRegeneration = Node(struct {
 	Unhealthy      bool
 	ActiveSessions int
 	SessionEpoch   uint64
+	CapVer tailcfg.CapabilityVersion
 }{})
 
 // View returns a read-only view of PreAuthKey.
