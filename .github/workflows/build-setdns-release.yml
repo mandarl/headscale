@@ -1,0 +1,37 @@
+name: Build gcp binary
+
+# Builds this branch (an upstream release tag + the Cloudflare DNS-01 patch)
+# for the gcp host. The binary is kept as a 1-day artifact only.
+on:
+  push:
+    branches: ["release-*-setdns", "build-*"]
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      - name: Build and vet
+        run: |
+          go build ./...
+          go vet ./cmd/...
+      - name: Tests for the patched areas
+        run: go test ./hscontrol/mapper/... ./hscontrol/state/... ./hscontrol/types/... ./hscontrol/dns/...
+      - name: Build headscale (linux/amd64)
+        run: |
+          VERSION=$(git describe --tags --always --dirty)
+          CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -buildmode=pie \
+            -ldflags "-X github.com/juanfont/headscale/hscontrol/types.Version=$VERSION -X main.version=$VERSION" \
+            -o headscale ./cmd/headscale
+          ./headscale version
+          sha256sum headscale
+      - uses: actions/upload-artifact@v4
+        with:
+          name: headscale-linux-amd64
+          path: headscale
+          retention-days: 1
